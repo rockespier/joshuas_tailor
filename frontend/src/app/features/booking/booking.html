@@ -1,0 +1,149 @@
+<section class="section booking">
+  <div class="wrap">
+    @if (confirmation(); as c) {
+      <div class="done" role="status">
+        <span class="done__icon" aria-hidden="true">✓</span>
+        <p class="eyebrow">Request received</p>
+        <h1>See you soon, {{ c.request.name.split(' ')[0] }}.</h1>
+        <p class="lede">
+          We’ve saved your appointment and will confirm it by text and email within the hour during opening times.
+        </p>
+        <dl class="done__summary">
+          <div><dt>Reference</dt><dd>{{ c.code }}</dd></div>
+          <div><dt>Service</dt><dd>{{ summary().service }}</dd></div>
+          <div><dt>When</dt><dd>{{ summary().when }}</dd></div>
+        </dl>
+        <div class="done__actions">
+          <a class="btn" routerLink="/">Back to home</a>
+          <button type="button" class="btn btn--ghost" (click)="restart()">Book another</button>
+        </div>
+      </div>
+    } @else {
+      <div class="booking__head">
+        <p class="eyebrow">Book an appointment</p>
+        <h1>Book a fitting or a drop-off time</h1>
+        <p class="lede">Three short steps. We confirm by text and email.</p>
+      </div>
+
+      <ol class="stepper" aria-label="Booking steps">
+        @for (label of steps; track label; let i = $index) {
+          <li [class.is-current]="step() === i + 1" [class.is-done]="step() > i + 1" [attr.aria-current]="step() === i + 1 ? 'step' : null">
+            <button type="button" [disabled]="step() <= i + 1" (click)="goTo($any(i + 1))">
+              <span class="num">{{ i + 1 }}</span>{{ label }}
+            </button>
+          </li>
+        }
+      </ol>
+
+      <div class="booking__grid">
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          @switch (step()) {
+            @case (1) {
+              <fieldset>
+                <legend>What do you need?</legend>
+                <div class="choices">
+                  @for (c of catalog.categories; track c.slug) {
+                    <button type="button" class="choice" [attr.aria-pressed]="form.controls.categorySlug.value === c.slug" (click)="pickCategory(c.slug)">
+                      <img [src]="c.photo.src" [attr.srcset]="c.photo.srcset" sizes="96px" alt="" width="96" height="96" loading="lazy" />
+                      <span><strong>{{ c.name }}</strong><small>{{ c.summary }}</small></span>
+                    </button>
+                  }
+                </div>
+                @if (form.controls.categorySlug.touched && form.controls.categorySlug.invalid) {
+                  <p class="error" role="alert">Choose a service to continue.</p>
+                }
+                @if (category(); as cat) {
+                  <div class="field">
+                    <label for="serviceId">Which one? <span class="optional">(optional)</span></label>
+                    <select id="serviceId" formControlName="serviceId">
+                      <option value="">Not sure yet, I’ll explain at the counter</option>
+                      @for (s of cat.services; track s.id) {
+                        <option [value]="s.id">{{ s.name }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+              </fieldset>
+            }
+            @case (2) {
+              <fieldset>
+                <legend>Pick a day</legend>
+                <div class="days">
+                  @for (d of days; track d.iso) {
+                    <button type="button" class="day" [attr.aria-pressed]="form.controls.date.value === d.iso" (click)="pickDate(d.iso)"
+                      [attr.aria-label]="d.weekday + ' ' + d.month + ' ' + d.dayOfMonth">
+                      <small>{{ d.weekday }}</small><strong>{{ d.dayOfMonth }}</strong><small>{{ d.month }}</small>
+                    </button>
+                  }
+                </div>
+              </fieldset>
+              @if (form.controls.date.value) {
+                <fieldset>
+                  <legend>Pick a time</legend>
+                  <div class="slots">
+                    @for (t of slots(); track t) {
+                      <button type="button" class="slot" [attr.aria-pressed]="form.controls.time.value === t" (click)="form.patchValue({ time: t })">
+                        {{ fmt(t) }}
+                      </button>
+                    }
+                  </div>
+                </fieldset>
+              }
+              @if (form.controls.time.touched && form.controls.time.invalid) {
+                <p class="error" role="alert">Choose a day and a time to continue.</p>
+              }
+            }
+            @case (3) {
+              <fieldset class="fields">
+                <legend>Your details</legend>
+                <div class="field">
+                  <label for="name">Full name</label>
+                  <input id="name" formControlName="name" autocomplete="name" [attr.aria-invalid]="invalid('name')" aria-describedby="name-err" />
+                  @if (invalid('name')) { <p class="error" id="name-err">Enter your name.</p> }
+                </div>
+                <div class="field">
+                  <label for="email">Email</label>
+                  <input id="email" type="email" formControlName="email" autocomplete="email" [attr.aria-invalid]="invalid('email')" aria-describedby="email-err" />
+                  @if (invalid('email')) { <p class="error" id="email-err">Enter an email like name&#64;mail.com.</p> }
+                </div>
+                <div class="field">
+                  <label for="phone">Mobile phone</label>
+                  <input id="phone" type="tel" formControlName="phone" autocomplete="tel" [attr.aria-invalid]="invalid('phone')" aria-describedby="phone-err phone-hint" />
+                  <small id="phone-hint" class="hint">We text you when it’s confirmed and when your order is ready.</small>
+                  @if (invalid('phone')) { <p class="error" id="phone-err">Enter a 10-digit phone number.</p> }
+                </div>
+                <div class="field">
+                  <label for="notes">Anything we should know? <span class="optional">(optional)</span></label>
+                  <textarea id="notes" rows="3" formControlName="notes" placeholder="e.g. wedding on June 14, bring shoes to the fitting"></textarea>
+                </div>
+              </fieldset>
+            }
+          }
+
+          <div class="nav-row">
+            @if (step() > 1) {
+              <button type="button" class="btn btn--ghost" (click)="back()">Back</button>
+            }
+            @if (step() < 3) {
+              <button type="button" class="btn" (click)="next()">Continue</button>
+            } @else {
+              <button type="submit" class="btn btn--brand" [disabled]="sending()">
+                {{ sending() ? 'Sending…' : 'Request appointment' }}
+              </button>
+            }
+          </div>
+        </form>
+
+        <aside class="summary" aria-label="Your appointment">
+          <h2>Your appointment</h2>
+          <dl>
+            <div><dt>Service</dt><dd>{{ summary().service ?? '—' }}</dd></div>
+            <div><dt>When</dt><dd>{{ summary().when ?? '—' }}</dd></div>
+            <div><dt>Where</dt><dd>48a Rolfe Square, Cranston</dd></div>
+          </dl>
+          <p>Fittings take about 30 minutes. Bring the shoes and undergarments you’ll wear with the garment.</p>
+        </aside>
+      </div>
+    }
+  </div>
+</section>
